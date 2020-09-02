@@ -13,7 +13,7 @@ Let's start with simplest case
 EXPLAIN SELECT 1;
 ```
 
-Find ROOT label:
+Find `ROOT` label:
 ```
 LOG:  "MEMO after optimization (stage 0):
 ROOT 
