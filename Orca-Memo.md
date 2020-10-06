@@ -90,7 +90,10 @@ If we look at `Expr:5`, we see `CPhysicalInnerHashJoin (High) [ 0 1 4 ]`.  This 
 main ctxt (stage 0)1.0, child ctxts:[3, 3], rows:1.000000 (group), cost: 862.000429
 ```
 
-The lowest cost has child contexts `[3, 3]` which is read as `[ outer, inner ]`.  If we stitch this together we see the outer child is group 0 with optimization context 3, the inner child is group 1 with optimization context 3, and the scalar is group 4 with no optimization context.
+The lowest cost has child contexts `[3, 3]` which is read as `[ outer, inner ]`.  If we stitch this together we get:
+- outer child: group 0, optimization context 3
+- inner child: group 1, optimization context 3
+- scalar child: group 4, no optimization context.
 
 Let's continue with the outer child (group 0 with context 3):
 ```
