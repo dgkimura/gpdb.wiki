@@ -51,7 +51,7 @@ Group 5 (#GExprs: 8):
     0 (stage 0): (req CTEs: [], ...) => Best Expr:7
     1 (stage 0): (req CTEs: [], ...) => Best Expr:5
 ```
-Memo begins at `stage 0` and picks `Expr:7`.
+In `ROOT` group we begin at group optimization context (`Grp OptCtxts`) 0 which picks best expression 7 (`Best Expr:7`).
 
 ```
 Group 5 (#GExprs: 8): 
@@ -61,7 +61,7 @@ Group 5 (#GExprs: 8):
       main ctxt (stage 0)0.0, child ctxts:[1], rows:1.000000 (group), cost: 862.000458 
 ```
 
-If we look at `Expr:7`, we see `CPhysicalMotionGather(master) [ 5 ]`.  This tells us that the next group is again Group 5. There is also a single entry in cost context with cost 862.000458 and `child ctxts:[1]`.  This tells us that the next group context is group 1.
+If we look at `Expr:7`, we see `CPhysicalMotionGather(master) [ 5 ]`.  This tells us that the next group is again Group 5. There is also a single entry in cost context with cost 862.000458 and `child ctxts:[1]`.  This tells us that the next group optimization context is 1.
 
 ```
 Group 5 (#GExprs: 8):
@@ -71,7 +71,7 @@ Group 5 (#GExprs: 8):
     1 (stage 0): (req CTEs: [], ...) => Best Expr:5
 ```
 
-Group 1 indicates that the next expression is `Expr:5`.
+Group optimization context 1 indicates that the next expression is `Expr:5`.
 
 ```
 Group 5 (#GExprs: 8):
@@ -84,22 +84,53 @@ Group 5 (#GExprs: 8):
       main ctxt (stage 0)0.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
 ```
 
-If we look at `Expr:5`, we see `CPhysicalInnerHashJoin (High) [ 0 1 4 ]`.  This is read as `[ outer, inner, scalar ]`.
-
-In the cost contexts there are 4 items.
-
-```
-    Cost Ctxts:
-      main ctxt (stage 0)1.0, child ctxts:[3, 3], rows:1.000000 (group), cost: 862.000429
-      main ctxt (stage 0)1.2, child ctxts:[2, 2], rows:1.000000 (group), cost: 862.000643
-      main ctxt (stage 0)1.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
-      main ctxt (stage 0)0.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
-```
-
-And the lowest cost item is 862.000429.
+If we look at `Expr:5`, we see `CPhysicalInnerHashJoin (High) [ 0 1 4 ]`.  This is read as `[ outer, inner, scalar ]`. There are 4 cost contexts and the lowest cost is `862.000429`.
 
 ```
 main ctxt (stage 0)1.0, child ctxts:[3, 3], rows:1.000000 (group), cost: 862.000429
 ```
 
-The lowest cost has child contexts `[3, 3]` which is read as `[ outer, inner ]`.
+The lowest cost has child contexts `[3, 3]` which is read as `[ outer, inner ]`.  If we stitch this together we see the outer child is group 0 with optimization context 3, the inner child is group 1 with optimization context 3, and the scalar is group 4 with no optimization context.
+
+Let's continue with the outer child (group 0 with context 3):
+```
+Group 0 (#GExprs: 4):
+  0: CLogicalGet "t" ("t"), Columns: ["a" (0), "ctid" (1), "xmin" (2), "cmin" (3), "xmax" (4), "cmax" (5), "tableoid" (6), "gp_segment_id" (7)] Key sets: {[1,7]} [ ]
+  1: CPhysicalTableScan "t" ("t") [ ]
+    Cost Ctxts:
+      main ctxt (stage 0)3.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+      main ctxt (stage 0)6.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+      main ctxt (stage 0)1.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+      main ctxt (stage 0)2.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+  2: CPhysicalMotionGather(master) [ 0 ]
+    Cost Ctxts:
+      main ctxt (stage 0)0.0, child ctxts:[1], rows:1.000000 (group), cost: 431.000071
+      main ctxt (stage 0)4.0, child ctxts:[1], rows:1.000000 (group), cost: 431.000071
+  3: CPhysicalMotionBroadcast  [ 0 ]
+    Cost Ctxts:
+      main ctxt (stage 0)5.0, child ctxts:[1], rows:1.000000 (group), cost: 431.000241
+  Grp OptCtxts:
+    0 (stage 0): (req CTEs: [], ...) => Best Expr:2
+    1 (stage 0): (req CTEs: [], ...) => Best Expr:1
+    2 (stage 0): (req CTEs: [], ...) => Best Expr:1
+    3 (stage 0): (req CTEs: [], ...) => Best Expr:1
+    4 (stage 0): (req CTEs: [], ...) => Best Expr:2
+    5 (stage 0): (req CTEs: [], ...) => Best Expr:3
+    6 (stage 0): (req CTEs: [], ...) => Best Expr:1
+```
+
+Optimization context 3 in Group 0 tells us the best expression is 1.
+```
+  Grp OptCtxts:
+    3 (stage 0): (req CTEs: [], ...) => Best Expr:1
+```
+
+In Group 0 with expression 1 we see a table scan:
+```
+  1: CPhysicalTableScan "t" ("t") [ ]
+    Cost Ctxts:
+      main ctxt (stage 0)3.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+      main ctxt (stage 0)6.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+      main ctxt (stage 0)1.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+      main ctxt (stage 0)2.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
+```
