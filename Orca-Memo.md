@@ -122,14 +122,18 @@ Group 0 (#GExprs: 4):
     6 (stage 0): (req CTEs: [], ...) => Best Expr:1
 ```
 
-Optimization context 3 in Group 0 tells us the best expression is 1.
+Group 0 with group optimization context 3 tells us the best expression is 1.
 ```
+Group 0 (#GExprs: 4):
+  ...
   Grp OptCtxts:
     3 (stage 0): (req CTEs: [], ...) => Best Expr:1
 ```
 
 In Group 0 with expression 1 we see a table scan:
 ```
+Group 0 (#GExprs: 4):
+  ...
   1: CPhysicalTableScan "t" ("t") [ ]
     Cost Ctxts:
       main ctxt (stage 0)3.0, child ctxts:[], rows:1.000000 (group), cost: 431.000019
