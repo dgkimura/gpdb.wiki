@@ -2,56 +2,86 @@
 
 Apply following GUCs in psql session:
 ```
-SET client_min_messages=log;  -- output to console
+-- output to console
+SET client_min_messages=log;
+-- print memo to log so that we can read memo.
 SET optimizer_print_memo_after_optimization=on;
+-- print optimization context so that we can follow memo decisions
 SET optimizer_print_optimization_context=on;
 ```
 
-### Reading
-Let's start with simplest case
+### How to traverse a memo
+Let's start with simple case with multiple paths.
 ```sql
-EXPLAIN SELECT 1;
+CREATE TABLE t(a int);
+EXPLAIN SELECT * FROM t t1 JOIN t t2 ON t1.a=t2.a;
 ```
 
-Find `ROOT` label:
+First find `ROOT` label. In this example `ROOT` began at Group 5:
 ```
-LOG:  "MEMO after optimization (stage 0):
-ROOT 
-Group 4 (#GExprs: 2):
-  0: CLogicalProject [ 0 3 ]
-  1: CPhysicalComputeScalar [ 0 3 ]
+ROOT
+Group 5 (#GExprs: 8):
+  0: CLogicalNAryJoin [ 0 1 4 ]
+  1: CLogicalInnerJoin [ 0 1 4 ]
+  2: CLogicalInnerJoin [ 1 0 4 ]
+  3: CPhysicalInnerHashJoin (High) [ 1 0 4 ]
     Cost Ctxts:
-      main ctxt (stage 0)0.0, child ctxts:[1], rows:1.000000 (group), cost: 0.000005
-      main ctxt (stage 0)0.1, child ctxts:[0], rows:1.000000 (group), cost: 0.000005
-  Grp OptCtxts:
-    0 (stage 0): (req CTEs: [], ...) => Best Expr:1
-```
-Memo begins at `stage 0` and picked `Expr:1` (`CPhysicalComputeScalar [ 0 3 ]`).  Read `[ 0 3 ]`
-
-```
-Group 3 ():
-  0: CScalarProjectList [ 2 ]
-
-Group 2 ():
-  0: CScalarProjectElement "?column?" (1) [ 1 ]
-
-Group 1 ():
-  0: CScalarConst (1) [ ]
-
-
-Group 0 (#GExprs: 2):
-  0: CLogicalConstTableGet Columns: ["" (0)] Values: [(1)] [ ]
-  1: CPhysicalConstTableGet Columns: ["" (0)] Values: [(1)] [ ]
+      main ctxt (stage 0)1.0, child ctxts:[6, 6], rows:1.000000 (group), cost: 862.000429
+      main ctxt (stage 0)1.2, child ctxts:[5, 5], rows:1.000000 (group), cost: 862.000643
+      main ctxt (stage 0)1.3, child ctxts:[4, 4], rows:1.000000 (group), cost: 862.000537
+      main ctxt (stage 0)0.3, child ctxts:[4, 4], rows:1.000000 (group), cost: 862.000537
+  4: CPhysicalInnerNLJoin [ 1 0 4 ]
     Cost Ctxts:
-      main ctxt (stage 0)0.0, child ctxts:[], rows:1.000000 (group), cost: 0.000001
-      main ctxt (stage 0)1.0, child ctxts:[], rows:1.000000 (group), cost: 0.000001
+      main ctxt (stage 0)1.3, cost lower bound: 1324031.092755   PRUNED
+      main ctxt (stage 0)0.3, cost lower bound: 1324031.116949   PRUNED
+  5: CPhysicalInnerHashJoin (High) [ 0 1 4 ]
+    Cost Ctxts:
+      main ctxt (stage 0)1.0, child ctxts:[3, 3], rows:1.000000 (group), cost: 862.000429
+      main ctxt (stage 0)1.2, child ctxts:[2, 2], rows:1.000000 (group), cost: 862.000643
+      main ctxt (stage 0)1.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
+      main ctxt (stage 0)0.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
+  6: CPhysicalInnerNLJoin [ 0 1 4 ]
+    Cost Ctxts:
+      main ctxt (stage 0)1.3, cost lower bound: 1324031.092755   PRUNED
+      main ctxt (stage 0)0.3, cost lower bound: 1324031.116949   PRUNED
+  7: CPhysicalMotionGather(master) [ 5 ]
+    Cost Ctxts:
+      main ctxt (stage 0)0.0, child ctxts:[1], rows:1.000000 (group), cost: 862.000458
   Grp OptCtxts:
-    0 (stage 0): (req CTEs: [], ...) => Best Expr:1
-    1 (stage 0): (req CTEs: [], ...) => Best Expr:1
-
-                QUERY PLAN                
-------------------------------------------
- Result  (cost=0.00..0.00 rows=1 width=1)
- Optimizer: Pivotal Optimizer (GPORCA)
-(2 rows)
+    0 (stage 0): (req CTEs: [], ...) => Best Expr:7
+    1 (stage 0): (req CTEs: [], ...) => Best Expr:5
 ```
+Memo begins at `stage 0` and picks `Expr:7`.
+
+```
+Group 5 (#GExprs: 8): 
+  ...
+  7: CPhysicalMotionGather(master) [ 5 ]
+    Cost Ctxts:
+      main ctxt (stage 0)0.0, child ctxts:[1], rows:1.000000 (group), cost: 862.000458 
+```
+
+If we look at `Expr:7` in Group 5 we see `CPhysicalMotionGather(master) [ 5 ]`.  This tells us that the next group is again Group 5. There is also a single entry in cost context with cost 862.000458 and `child ctxts:[1]`.  This tells us that the next group context is group 1.
+
+```
+Group 5 (#GExprs: 8):
+  ...
+  Grp OptCtxts:
+    0 (stage 0): (req CTEs: [], ...) => Best Expr:7
+    1 (stage 0): (req CTEs: [], ...) => Best Expr:5
+```
+
+Group 1 indicates that the next expression is `Expr:5`.
+
+```
+Group 5 (#GExprs: 8):
+  ...
+  5: CPhysicalInnerHashJoin (High) [ 0 1 4 ]
+    Cost Ctxts:
+      main ctxt (stage 0)1.0, child ctxts:[3, 3], rows:1.000000 (group), cost: 862.000429
+      main ctxt (stage 0)1.2, child ctxts:[2, 2], rows:1.000000 (group), cost: 862.000643
+      main ctxt (stage 0)1.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
+      main ctxt (stage 0)0.3, child ctxts:[0, 0], rows:1.000000 (group), cost: 862.000537
+```
+
+If we look at `Expr:5` in Group 5 we see `CPhysicalInnerHashJoin (High) [ 0 1 4 ]`.
