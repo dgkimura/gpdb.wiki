@@ -60,7 +60,7 @@ Group 5 (#GExprs: 8):
     0 (stage 0): (req CTEs: [], ...) => Best Expr:7
 ```
 
-In this case, it picks best expression 7 (`Best Expr:7`). If we look at `Expr:7`, we see `CPhysicalMotionGather(master) [ 5 ]`.
+In this case, it picks best expression 7 (`Best Expr:7`). If we look at `Expr:7`...
 
 ```
 Group 5 (#GExprs: 8): 
@@ -70,7 +70,7 @@ Group 5 (#GExprs: 8):
       main ctxt (stage 0)0.0, child ctxts:[1], rows:1.000000 (group), cost: 862.000458 
 ```
 
-This tells us that the next group is again Group 5. There is also a single entry in cost context with cost 862.000458 and `child ctxts:[1]`.  This tells us that the next group optimization context is 1.
+We see `CPhysicalMotionGather(master) [ 5 ]`. This tells us that the next group is again Group 5. There is also a single entry in cost context with cost 862.000458 and `child ctxts:[1]`.  This tells us that the next group optimization context is 1.
 
 ```
 Group 5 (#GExprs: 8):
