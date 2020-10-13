@@ -51,7 +51,16 @@ Group 5 (#GExprs: 8):
     0 (stage 0): (req CTEs: [], ...) => Best Expr:7
     1 (stage 0): (req CTEs: [], ...) => Best Expr:5
 ```
-In `ROOT` group we begin at group optimization context (`Grp OptCtxts`) 0 which picks best expression 7 (`Best Expr:7`).
+In `ROOT` group we begin at group optimization context (`Grp OptCtxts`) 0.
+
+```
+Group 5 (#GExprs: 8):
+  ...
+  Grp OptCtxts:
+    0 (stage 0): (req CTEs: [], ...) => Best Expr:7
+```
+
+In this case, it picks best expression 7 (`Best Expr:7`).
 
 ```
 Group 5 (#GExprs: 8): 
@@ -67,7 +76,7 @@ If we look at `Expr:7`, we see `CPhysicalMotionGather(master) [ 5 ]`.  This tell
 Group 5 (#GExprs: 8):
   ...
   Grp OptCtxts:
-    0 (stage 0): (req CTEs: [], ...) => Best Expr:7
+    ...
     1 (stage 0): (req CTEs: [], ...) => Best Expr:5
 ```
 
